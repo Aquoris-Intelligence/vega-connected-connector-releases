@@ -50,9 +50,10 @@ Double-click `vc-connector.exe` and answer its questions:
    says plainly if the address, the login or the read access is wrong.
 
 The setup then installs everything: the program in `C:\Program Files\VegaConnected`, the
-settings in `C:\ProgramData\VegaConnected\connector` (only administrators can open it; the
-key and the password are encrypted for this PC), a check of everything, and the Windows
-service **Vega Connected Connector**. It ends with "The service is running": press Enter
+settings in `C:\ProgramData\VegaConnected\connector` (only administrators and Windows itself
+can open it, which is what keeps the key and the password private on this PC; they are
+also stored encrypted, so a copy of the file is useless on another PC), a check of
+everything, and the Windows service **Vega Connected Connector**. It ends with "The service is running": press Enter
 to close the window and tell Vega.
 
 The service starts by itself when the PC starts, even before anyone logs in, and restarts
@@ -101,7 +102,8 @@ Double-click `vc-connector.exe` and choose **Uninstall**. It stops and removes t
 service, then asks whether to delete the settings folder (the encrypted key and password,
 and the sync progress): answer **n** to keep it if you will install again on this PC. If
 you ran the setup from `C:\Program Files\VegaConnected`, delete that folder after closing
-the window.
+the window. The setup ends by naming the connector's key (its first characters only): if
+the connector will not be used again, tell Vega so the key is revoked.
 
 ## When something is wrong
 
@@ -109,6 +111,18 @@ the window.
   line should start with `[ok]`; a `[FAIL]` line says what is wrong, a `[warn] clock` line
   says the PC's and the database's clocks disagree. An `[ok] coverage` line lists fields
   this clinic's WinClinic version does not have; that is normal, and the rest is synced.
+- **A `[warn] login` line:** the database login can do more than read, or it is the
+  database's administrator login. The connector still works; ask for a login that can only
+  read (SELECT) and enter it with **Change the key or the database settings**.
+- **A `[warn] network` line:** the database is on another computer, and the connection to
+  it is not encrypted. The connector still works; installing it on the database computer
+  avoids sending the password and the records across the clinic's network.
+- **"The settings folder … is already there and belongs to …":** someone who is not an
+  administrator made that folder before the setup ran, so the setup did not use it and
+  changed nothing. Follow what the message says, or send a photo of the window to Vega.
+- **"… can be opened by others than Administrators and SYSTEM":** the settings file is not
+  private. Run the setup and choose **Update to this version**, which locks the folder
+  again.
 - **The service isn't running:** run the setup again and choose **Update to this
   version**, which starts it; or in an administrator Command Prompt run
   `sc query VegaConnectedConnector`.
@@ -141,7 +155,20 @@ Windows language). Download `config.example.toml` from the release too.
 
 ```bat
 mkdir C:\ProgramData\VegaConnected\connector
+icacls C:\ProgramData\VegaConnected\connector /setowner *S-1-5-32-544
 icacls C:\ProgramData\VegaConnected\connector /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F
+icacls C:\ProgramData\VegaConnected\connector
+```
+
+The last command lists who may open the folder. It must name the administrators group and
+the system and nobody else; if it names anyone else, stop and tell Vega. If `mkdir` says
+the folder already exists and you did not make it, delete it and start this step again:
+someone else may have put a settings file in it.
+
+Copy the settings file in only now, so it gets the folder's protection (copy it, don't move
+it):
+
+```bat
 copy config.example.toml C:\ProgramData\VegaConnected\connector\config.toml
 notepad C:\ProgramData\VegaConnected\connector\config.toml
 ```
@@ -162,6 +189,9 @@ database = "…"                 # the WinClinic database name
 ```
 
 Don't type the key or the password into this file: the next step stores them encrypted.
+The encryption makes a copy of the file useless on another PC; on this PC it is the locked
+folder that keeps them private, and the connector refuses to start if anyone but
+administrators and the system may open the file.
 
 ### D. Store the key and the database password
 
